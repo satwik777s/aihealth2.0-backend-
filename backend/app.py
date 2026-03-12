@@ -61,7 +61,6 @@ CARE_SUGGESTIONS = {
 
 @app.route('/symptoms', methods=['GET'])
 def get_symptoms():
-    """Return all available symptoms for the frontend dropdown."""
     symptoms = model.get_symptoms_list()
     if not symptoms:
         return jsonify({"error": "Model not loaded. Please train first."}), 500
@@ -69,7 +68,6 @@ def get_symptoms():
 
 @app.route('/predict', methods=['POST'])
 def predict():
-    """Predict the disease based on user symptoms."""
     data = request.json
     symptoms = data.get('symptoms', [])
     severity = data.get('severity', 'Mild')
@@ -79,7 +77,6 @@ def predict():
         
     result = model.predict_disease(symptoms)
     
-    # Check for model error
     if "error" in result:
         return jsonify({"error": result["error"]}), 500
         
@@ -87,13 +84,15 @@ def predict():
     confidence = result.get('confidence')
     risk_level = result.get('risk_level')
     
-    # Adjust risk slightly based on severity input
     if severity == 'Severe' and risk_level == 'Low':
         risk_level = 'Medium'
     elif severity == 'Severe' and risk_level == 'Medium':
         risk_level = 'High'
         
-    suggestions = CARE_SUGGESTIONS.get(disease, ["No detailed suggestions available. Please consult a doctor."])
+    suggestions = CARE_SUGGESTIONS.get(
+        disease,
+        ["No detailed suggestions available. Please consult a doctor."]
+    )
 
     return jsonify({
         "disease": disease,
@@ -105,35 +104,29 @@ def predict():
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    """Simple rule-based chatbot for AI Health Assistant."""
     data = request.json
     user_message = data.get('message', '').lower()
     
-    # Generic simple rule-based responses
-    response = "I am a basic AI assistant. I can guide you to use the Symptom Checker. Feel free to enter symptoms or ask about diseases."
-    
+    response = "I am a basic AI assistant. I can guide you to use the Symptom Checker."
+
     if "headache" in user_message or "fever" in user_message:
-        response = "It sounds like you might have symptoms common to many illnesses, such as a Cold or Migraine. Please use our Symptom Checker to enter 'fever' or 'headache' for an AI prediction."
-    elif "dengue " in user_message or "covid" in user_message:
-        response = "Diseases like Dengue and COVID-19 require immediate medical attention. Please consult a doctor immediately if you suspect you are infected."
+        response = "It sounds like you might have symptoms common to many illnesses. Please use our Symptom Checker."
+    elif "dengue" in user_message or "covid" in user_message:
+        response = "Diseases like Dengue and COVID-19 require immediate medical attention. Please consult a doctor."
     elif "hospital" in user_message or "clinic" in user_message:
-        response = "You can find nearby hospitals using our Smart Hospital Finder Map after you run a disease prediction."
+        response = "You can find nearby hospitals using our Smart Hospital Finder Map."
     elif "hi" in user_message or "hello" in user_message:
-        response = "Hello! I am your AI Health Assistant. How can I help you today? You can ask me about common symptoms or how to use the predictor."
-    
+        response = "Hello! I am your AI Health Assistant. How can I help you today?"
+
     return jsonify({
         "response": response
     })
 
 if __name__ == '__main__':
-    # Make sure model exists, if not attempt to train it implicitly or just run app
     if not os.path.exists("model.pkl"):
-        print("Warning: model.pkl not found! Automatically attempting to train the model...")
+        print("Warning: model.pkl not found! Training the model...")
         import train_model
         train_model.train_and_save_model()
-        
-        # Reload model module logic dynamically safely
-        import importlib
-        importlib.reload(model)
 
-    app.run(debug=True, port=5000)
+    port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=port, debug=False)
